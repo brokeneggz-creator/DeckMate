@@ -15,3 +15,8 @@ test-host/
 *.db-*
 *.log
 *.mp3
+
+# DeckMate Mini (Mac): keep the app sources and its small self-test audio
+!/mac/app/
+!/mac/app/selftest/**/*.mp3
+/mac/app/build/

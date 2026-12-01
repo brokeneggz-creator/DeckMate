@@ -1,0 +1,50 @@
+name: Build DeckMate Mini (Mac app)
+
+on:
+  push:
+    branches: [Mac]
+    paths: ["mac/**", ".github/workflows/mac-app.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build app
+        run: mac/app/build.sh
+
+      - name: Add an AAC test file
+        run: |
+          say -o /tmp/hello.aiff "DeckMate self test"
+          afconvert -f m4af -d aac /tmp/hello.aiff "mac/app/selftest/Sub/Spoken - Hello.m4a"
+
+      - name: Self-test (launch, load folder, load a deck, play)
+        run: |
+          "mac/app/build/DeckMate Mini.app/Contents/MacOS/DeckMateMini" --folder "$PWD/mac/app/selftest" &
+          pid=$!
+          for i in $(seq 1 90); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+          if kill -0 "$pid" 2>/dev/null; then kill "$pid"; echo "App did not finish the self-test"; exit 1; fi
+          wait "$pid"
+        env:
+          DECKMATE_SELFTEST: "1"
+          DECKMATE_SELFTEST_OUT: ${{ github.workspace }}/selftest.json
+          DECKMATE_SELFTEST_SHOT: ${{ github.workspace }}/selftest.png
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeckMate-Mini-app
+          path: mac/app/build/DeckMate-Mini.zip
+
+      - name: Upload self-test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest
+          path: |
+            selftest.json
+            selftest.png
+          if-no-files-found: ignore

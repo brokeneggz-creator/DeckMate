@@ -213,12 +213,34 @@
    ================================================================ */
 const DEFAULTS = { deckCount: 10, fadeSec: 3, warnSec: 7, scrubbing: false, trimSilence: false };
 const SETTINGS_KEY = "deckmate-mini-settings";
+/* Inside the DeckMate Mini Mac app, the native side handles folders, settings and closing. */
+const nativeBridge = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.deckmate) || null;
 const settings = (() => {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") }; }
-  catch { return { ...DEFAULTS }; }
+  try {
+    const saved = nativeBridge ? window.__deckmateNativeSettings : JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+    return { ...DEFAULTS, ...(saved || {}) };
+  } catch { return { ...DEFAULTS }; }
 })();
 function saveSettings() {
+  if (nativeBridge) { nativeBridge.postMessage({ type: "saveSettings", settings: { ...settings } }); return; }
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* private mode etc. */ }
+}
+
+/* A file in the app's chosen folder, read through the app (same shape as the parts of File we use). */
+class NativeFile {
+  constructor(path, name, size) { this.path = path; this.name = name; this.size = size; this.native = true; }
+  url(start, end) {
+    let u = `/file?path=${encodeURIComponent(this.path)}`;
+    if (start != null) u += `&start=${Math.max(0, start)}&end=${Math.max(0, Math.min(end, this.size))}`;
+    return u;
+  }
+  slice(start, end) { return { arrayBuffer: () => fetchBytes(this.url(start, end)) }; }
+  arrayBuffer() { return fetchBytes(this.url()); }
+}
+async function fetchBytes(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(r.status === 404 ? "file is missing" : `can't read file (${r.status})`);
+  return r.arrayBuffer();
 }
 
 /* ================================================================
@@ -667,6 +689,17 @@ class Deck {
 
   setStatus(s) { this.status = s; }
 
+  /** Lets the Mac app know whether to confirm closing / keep the Mac awake. */
+  static reportState() {
+    if (!nativeBridge) return;
+    const playing = decks.some(d => d.state === "playing");
+    const busy = playing || decks.some(d => d.state === "paused");
+    const key = `${playing}|${busy}`;
+    if (key === Deck.lastReported) return;
+    Deck.lastReported = key;
+    nativeBridge.postMessage({ type: "state", playing, busy });
+  }
+
   /** Structural UI — called on state changes. */
   render() {
     const u = this.ui, s = this.state;
@@ -687,6 +720,7 @@ class Deck {
     u.stop.title = ejectMode ? "Eject" : `Stop (${settings.fadeSec}s fade)`;
     u.stop.disabled = s === "empty" || s === "loading" || this.stopping;
     this.tick(true);
+    Deck.reportState();
   }
 
   /** Per-frame UI — clocks, progress, warnings and meters. */
@@ -838,6 +872,7 @@ const library = {
     for (const entry of this.entries) {
       if (token !== this.scanToken) return;
       if (!entry.tagsRead) this.applyTags(entry, await readId3(entry.file));
+      if (entry.file.native) { this.updateRow(entry); continue; } // the app supplies durations
       entry.duration = await new Promise(resolve => {
         const url = URL.createObjectURL(entry.file);
         const done = v => { clearTimeout(timer); probe.onloadedmetadata = probe.onerror = null; URL.revokeObjectURL(url); resolve(v); };
@@ -941,7 +976,10 @@ function flashMsg(text) {
 }
 
 /* ---------- folder picking ---------- */
-$("#chooseFolder").onclick = () => $("#folderInput").click();
+$("#chooseFolder").onclick = () => {
+  if (nativeBridge) nativeBridge.postMessage({ type: "chooseFolder" });
+  else $("#folderInput").click();
+};
 $("#folderInput").addEventListener("change", e => {
   const files = [...e.target.files];
   if (!files.length) return;
@@ -1082,6 +1120,7 @@ bindSetting("#setTrim", "trimSilence", "check");
 
 /* Warn before closing/reloading while anything is on air. */
 window.addEventListener("beforeunload", e => {
+  if (nativeBridge) return; // the app asks natively, without pausing audio
   if (decks.some(d => d.state === "playing" || d.state === "paused")) {
     e.preventDefault(); e.returnValue = "";
     // Runs once the dialog closes, if the operator chose to stay.
@@ -1095,6 +1134,24 @@ grid.setCount(Number(settings.deckCount) || 10);
 applySettings();
 library.render();
 (function frame() { decks.forEach(d => d.tick()); requestAnimationFrame(frame); })();
+
+/* Calls from the Mac app. */
+window.deckmateNative = {
+  folderLoaded({ root, files }) {
+    library.setFiles(files.map(f => ({ file: new NativeFile(f.path, f.rel.split("/").pop(), f.size), relPath: f.rel })), root);
+  },
+  durations(map) {
+    for (const e of library.entries) {
+      if (e.file.native && map[e.file.path] != null) { e.duration = map[e.file.path]; library.updateRow(e); }
+    }
+  },
+  folderError(message) { flashMsg(message); }
+};
+if (nativeBridge) {
+  // No browser right-click menu (it offers Reload, which would stop everything).
+  document.addEventListener("contextmenu", e => { if (!e.target.matches("input")) e.preventDefault(); });
+  $("#settingsPanel .note").textContent = "Saved automatically.";
+}
 
 // Exposed for automated checks only.
 window.__deckmate = { decks, library, grid, settings, parseFileName, readId3 };
