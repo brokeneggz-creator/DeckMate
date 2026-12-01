@@ -37,4 +37,6 @@ Supported formats: MP3, M4A/AAC, WAV, AIFF, FLAC (and OGG/Opus in browsers that 
 - Browsers can't remember a folder between launches, so choose the folder again each time you open the page.
 - Each loaded deck holds its track decoded in memory, roughly 100 MB per 5-minute track. Ten full decks is fine on a modern Mac. Eject what you're not using.
 - Closing or reloading the tab while a deck is playing or paused asks for confirmation first.
+  - The browser pauses all audio while that warning is on screen. This can't be changed from the page, but audio carries on as soon as you choose to stay.
+  - To avoid closing it by accident, **pin the tab**: right-click the tab and choose **Pin Tab**. In Safari, ⌘W doesn't close a pinned tab.
 - Leave the browser tab open (it can be in the background), and keep the Mac from sleeping while on air.

@@ -230,11 +230,20 @@ function audio() {
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     ctx = new AC({ latencyHint: "playback" });
+    ctx.onstatechange = keepAudioRunning;
     decks.forEach(d => d.attachGraph());
   }
   if (ctx.state === "suspended") ctx.resume();
   return ctx;
 }
+/* The browser may suspend audio while its own dialogs are up (e.g. the leave-page warning).
+   As soon as the page gets control back, carry on playing rather than sitting silent. */
+function keepAudioRunning() {
+  if (!ctx || ctx.state === "running" || ctx.state === "closed") return;
+  if (decks.some(d => d.state === "playing")) ctx.resume().catch(() => {});
+}
+["focus", "pageshow"].forEach(t => window.addEventListener(t, keepAudioRunning));
+document.addEventListener("visibilitychange", keepAudioRunning);
 ["pointerdown", "keydown"].forEach(t => window.addEventListener(t, () => audio(), { capture: true }));
 
 /* ================================================================
@@ -1073,7 +1082,12 @@ bindSetting("#setTrim", "trimSilence", "check");
 
 /* Warn before closing/reloading while anything is on air. */
 window.addEventListener("beforeunload", e => {
-  if (decks.some(d => d.state === "playing" || d.state === "paused")) { e.preventDefault(); e.returnValue = ""; }
+  if (decks.some(d => d.state === "playing" || d.state === "paused")) {
+    e.preventDefault(); e.returnValue = "";
+    // Runs once the dialog closes, if the operator chose to stay.
+    setTimeout(keepAudioRunning, 0);
+    setTimeout(keepAudioRunning, 500);
+  }
 });
 
 /* ---------- start ---------- */
