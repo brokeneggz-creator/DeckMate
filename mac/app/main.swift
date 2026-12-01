@@ -481,7 +481,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate,
             let text = String(data: data, encoding: .utf8) ?? "{}"
             print("SELFTEST:\n\(text)")
             if let out = self?.env["DECKMATE_SELFTEST_OUT"] { try? text.write(toFile: out, atomically: true, encoding: .utf8) }
-            let finish = { exit((report["ok"] as? Bool) == true ? 0 : 1) }
+            let finish: () -> Void = { exit((report["ok"] as? Bool) == true ? 0 : 1) }
             guard let self, let shot = self.env["DECKMATE_SELFTEST_SHOT"] else { return finish() }
             self.webView.takeSnapshot(with: nil) { image, _ in
                 if let tiff = image?.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
