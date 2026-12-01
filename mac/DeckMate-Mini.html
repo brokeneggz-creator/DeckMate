@@ -1,0 +1,1089 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeckMate Mini</title>
+<style>
+  :root {
+    --chrome: #B9BEC2;
+    --chrome-dark: #9EA4A9;
+    --bar: #E4E6E8;
+    --ink: #172522;
+    --deck: #273330;
+    --deck-playing: #243047;
+    --display: #101D18;
+    --text: #E5E7EB;
+    --muted: #9CAB9F;
+    --green: #34D399;
+    --track: #374151;
+    --amber: #FBBF24;
+    --violet: #8B5CF6;
+    --violet-text: #A78BFA;
+    --red: #EF4444;
+    --played: #663B3B;
+    --btn: #CDD2D5;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--chrome);
+    color: var(--ink);
+    font: 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    display: flex; flex-direction: column;
+    min-height: 560px;
+    -webkit-user-select: none; user-select: none;
+  }
+  button { font: inherit; color: var(--ink); }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 10px; background: var(--bar); border-bottom: 1px solid var(--chrome-dark);
+    flex: none;
+  }
+  .brand { font-weight: 700; letter-spacing: .12em; font-size: 12px; margin-right: 6px; white-space: nowrap; }
+  .brand span { color: #4B5A55; font-weight: 600; }
+  .folder-info { color: #3B4744; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .spacer { flex: 1; }
+  .btn {
+    background: linear-gradient(#E9ECEE, var(--btn)); border: 1px solid #8D9499; border-radius: 5px;
+    padding: 4px 10px; cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { background: linear-gradient(#F3F5F6, #D8DCDF); }
+  .btn:active { background: var(--btn); }
+  .btn.primary { font-weight: 600; }
+
+  .settings {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px;
+    padding: 8px 12px; background: #D3D7DA; border-bottom: 1px solid var(--chrome-dark); flex: none;
+  }
+  .settings[hidden] { display: none; }
+  .settings label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .settings input[type=number] { width: 56px; font: inherit; padding: 2px 4px; }
+  .settings select { font: inherit; }
+  .settings .note { color: #4B5A55; font-size: 12px; }
+
+  /* ---------- decks ---------- */
+  #decks { flex: none; padding: 4px 0; }
+  .deck {
+    display: grid; grid-template-columns: 26px minmax(0, 1fr) 30px 170px auto;
+    align-items: center; gap: 8px;
+    margin: 2px 6px; padding: 3px 6px; min-height: 48px;
+    background: var(--deck); border: 2px solid transparent; border-radius: 4px;
+    color: var(--text);
+  }
+  .deck.playing { background: var(--deck-playing); }
+  .deck.played { border-color: var(--played); }
+  .deck.armed { border-color: var(--amber); }
+  .deck.vocals { border-color: var(--violet); animation: flash .5s steps(1) infinite; }
+  .deck.near-end { border-color: var(--red); animation: flash .5s steps(1) infinite; }
+  .deck.drop-target { outline: 2px dashed var(--green); outline-offset: -2px; }
+  @keyframes flash { 50% { border-color: transparent; } }
+
+  .num {
+    width: 24px; height: 24px; border-radius: 4px; background: var(--display);
+    display: grid; place-items: center; font-weight: 700; font-size: 12px; position: relative;
+  }
+  .num .dot { position: absolute; right: -3px; top: -3px; width: 8px; height: 8px; border-radius: 50%;
+              background: var(--red); display: none; }
+  .deck.played .num .dot { display: block; }
+
+  .info { min-width: 0; }
+  .info .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .info .sub { color: #C9D1CC; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .info .queue { color: var(--amber); font-weight: 600; }
+  .info .meta { display: flex; gap: 10px; font-size: 11px; min-height: 14px; }
+  .info .intro { color: var(--violet-text); font-weight: 700; }
+  .info .status { color: var(--muted); margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+  .deck.empty .title { color: #7D8A85; font-weight: 400; }
+
+  .vu { display: flex; gap: 3px; height: 40px; padding: 4px; background: var(--display); border-radius: 4px; align-items: flex-end; }
+  .vu .bar { width: 6px; height: 100%; background: #1F2E28; border-radius: 1px; display: flex; align-items: flex-end; overflow: hidden; }
+  .vu .bar i { display: block; width: 100%; height: 0; background: linear-gradient(to top, #22C55E 0%, #22C55E 65%, #FACC15 82%, #EF4444 100%); background-size: 100% 32px; background-position: bottom; }
+
+  .times { display: flex; flex-direction: column; gap: 4px; }
+  .clock { display: flex; justify-content: space-between; font: 700 15px var(--mono); }
+  .clock .left { color: var(--text); }
+  .deck.near-end .clock .left { color: var(--red); }
+  .progress { position: relative; height: 10px; display: flex; align-items: center; }
+  .progress .track { position: absolute; left: 0; right: 0; height: 5px; border-radius: 2px; background: var(--track); overflow: hidden; }
+  .progress .fill { height: 100%; width: 0; background: var(--green); }
+  .progress .thumb { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #fff; left: 0; margin-left: -5px; display: none; }
+  body.scrub .deck:not(.empty) .progress { cursor: pointer; }
+  body.scrub .deck:not(.empty) .progress .thumb { display: block; }
+
+  .ctrls { display: flex; gap: 3px; }
+  .ctrls button {
+    width: 34px; height: 30px; padding: 0; display: grid; place-items: center; cursor: pointer;
+    background: linear-gradient(#E9ECEE, var(--btn)); border: 1px solid #6B7378; border-radius: 4px;
+  }
+  .ctrls button:active { background: #B7BDC1; }
+  .ctrls button:disabled { opacity: .45; cursor: default; }
+  .ctrls button svg { width: 14px; height: 14px; fill: var(--ink); }
+  .deck.playing .ctrls .play { background: var(--green); }
+  .deck.armed .ctrls .pause { background: var(--amber); }
+
+  /* ---------- library ---------- */
+  #library {
+    flex: 1; min-height: 220px; display: flex; flex-direction: column;
+    margin: 4px 6px 6px; background: #fff; border: 1px solid var(--chrome-dark); border-radius: 4px; overflow: hidden;
+  }
+  #library.drop-target { outline: 3px dashed var(--green); outline-offset: -3px; }
+  .libbar { display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: #F1F3F4; border-bottom: 1px solid #D5D9DC; flex: none; }
+  .libbar input[type=search] { flex: 0 1 320px; font: inherit; padding: 4px 8px; border: 1px solid #A9B0B5; border-radius: 5px; -webkit-user-select: text; user-select: text; }
+  .libbar .count { color: #55615D; white-space: nowrap; }
+  .libbar .msg { color: #9A3412; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .libbar .hint { color: #6B7673; margin-left: auto; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tablewrap { flex: 1; overflow: auto; position: relative; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  thead th {
+    position: sticky; top: 0; background: #E7EAEC; text-align: left; font-weight: 600; font-size: 12px;
+    padding: 4px 8px; border-bottom: 1px solid #C9CED2; cursor: pointer; white-space: nowrap;
+  }
+  thead th.sorted::after { content: " ▲"; font-size: 9px; }
+  thead th.sorted.desc::after { content: " ▼"; }
+  tbody td { padding: 3px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid #EEF0F1; }
+  tbody tr { cursor: default; }
+  tbody tr:nth-child(even) { background: #FAFBFB; }
+  tbody tr.selected { background: #CFE3FF; }
+  tbody tr.on-deck td:first-child span { display: inline-block; min-width: 18px; padding: 0 4px; border-radius: 3px; background: var(--deck); color: var(--text); font-size: 11px; text-align: center; }
+  td.num-col, th.num-col { width: 44px; }
+  .c-time, .c-intro { width: 62px; font-family: var(--mono); font-size: 12px; }
+  .c-flags { width: 56px; }
+  .c-folder { width: 22%; color: #55615D; }
+  .flag { display: inline-block; font-size: 10px; font-weight: 700; padding: 0 4px; border-radius: 3px; margin-right: 3px; }
+  .flag.a { background: #DCFCE7; color: #166534; }
+  .flag.e { background: #FEE2E2; color: #991B1B; }
+  .empty-lib { position: absolute; inset: 40px 0 auto; text-align: center; color: #6B7673; font-size: 14px; pointer-events: none; }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">DECKMATE <span>MINI</span></div>
+    <button id="chooseFolder" class="btn primary" type="button">Choose folder…</button>
+    <input type="file" id="folderInput" webkitdirectory multiple hidden>
+    <div id="folderInfo" class="folder-info">No folder selected</div>
+    <div class="spacer"></div>
+    <button id="settingsBtn" class="btn" type="button">Settings</button>
+    <button id="clearAll" class="btn" type="button" title="Stop and empty every deck">Clear all decks</button>
+  </header>
+
+  <div id="settingsPanel" class="settings" hidden>
+    <label>Decks <select id="setDecks"><option>4</option><option>6</option><option>8</option><option>10</option></select></label>
+    <label>Stop fade (seconds) <input id="setFade" type="number" min="0" max="10" step="0.5"></label>
+    <label>Near-end warning (seconds) <input id="setWarn" type="number" min="0" max="60" step="1"></label>
+    <label><input id="setScrub" type="checkbox"> Allow scrubbing (click the progress bar)</label>
+    <label><input id="setTrim" type="checkbox"> Ignore trailing silence in countdown</label>
+    <span class="note">Saved automatically in this browser.</span>
+  </div>
+
+  <section id="decks" aria-label="Decks"></section>
+
+  <section id="library" aria-label="Library">
+    <div class="libbar">
+      <input id="search" type="search" placeholder="Search title, artist or folder" autocomplete="off" spellcheck="false">
+      <span id="count" class="count"></span>
+      <span id="libMsg" class="msg"></span>
+      <span class="hint">Double-click (or Return) loads the next empty deck · drag a row onto a deck</span>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th class="num-col" data-sort="deck">Deck</th>
+          <th data-sort="title">Title</th>
+          <th data-sort="artist">Artist</th>
+          <th class="c-time" data-sort="duration">Time</th>
+          <th class="c-intro" data-sort="intro">Intro</th>
+          <th class="c-folder" data-sort="folder">Folder</th>
+          <th class="c-flags" data-sort="flags">Flags</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div id="emptyLib" class="empty-lib">Choose a folder, or drop one here, to list its audio files.</div>
+    </div>
+  </section>
+
+<script>
+"use strict";
+
+/* ================================================================
+   Settings (per browser, localStorage — failure just means defaults)
+   ================================================================ */
+const DEFAULTS = { deckCount: 10, fadeSec: 3, warnSec: 7, scrubbing: false, trimSilence: false };
+const SETTINGS_KEY = "deckmate-mini-settings";
+const settings = (() => {
+  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") }; }
+  catch { return { ...DEFAULTS }; }
+})();
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* private mode etc. */ }
+}
+
+/* ================================================================
+   Audio context — created/resumed on the first user gesture
+   (browsers refuse to start audio before one).
+   ================================================================ */
+let ctx = null;
+function audio() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC({ latencyHint: "playback" });
+    decks.forEach(d => d.attachGraph());
+  }
+  if (ctx.state === "suspended") ctx.resume();
+  return ctx;
+}
+["pointerdown", "keydown"].forEach(t => window.addEventListener(t, () => audio(), { capture: true }));
+
+/* ================================================================
+   Helpers
+   ================================================================ */
+const AUDIO_EXT = /\.(mp3|m4a|aac|wav|aif|aiff|flac|ogg|oga|opus|caf)$/i;
+const $ = sel => document.querySelector(sel);
+
+function fmt(sec) {
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  const s = Math.floor(sec);
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/* Trailing station markers on filenames: (A) = Australian, (E)/(Explicit) = explicit.
+   Same rules as DeckMate's TrackMetadataParser. */
+const TRAILING_MARKER = /\s*(?:\(\s*(a|e|explicit|explcit|explict)\s*\)|\[\s*(a|e|explicit|explcit|explict)\s*\])\s*$/i;
+function parseFileName(fileName) {
+  let name = fileName.replace(/\.[^.]+$/, "");
+  let australian = false, explicit = false, m;
+  while ((m = TRAILING_MARKER.exec(name))) {
+    if ((m[1] || m[2]).toLowerCase() === "a") australian = true; else explicit = true;
+    name = name.slice(0, m.index);
+  }
+  let artist = null, title = null;
+  const sep = name.indexOf(" - ");
+  if (sep > 0 && sep < name.length - 3) {
+    artist = name.slice(0, sep).trim() || null;
+    title = name.slice(sep + 3).trim() || null;
+  }
+  return { name: name.trim(), artist, title, australian, explicit };
+}
+
+/* ================================================================
+   Minimal ID3v2 reader: title, artist and the station's TXXX "Intro"
+   cue (milliseconds). Anything unreadable just yields no tags.
+   ================================================================ */
+async function readId3(file) {
+  try {
+    const head = new Uint8Array(await file.slice(0, 10).arrayBuffer());
+    if (head.length < 10 || head[0] !== 0x49 || head[1] !== 0x44 || head[2] !== 0x33) return {};
+    const ver = head[3], flags = head[5];
+    const size = synchsafe(head, 6);
+    let data = new Uint8Array(await file.slice(10, 10 + size).arrayBuffer());
+    if ((flags & 0x80) && ver < 4) data = unsync(data);
+
+    const out = { txxx: {} };
+    const idLen = ver === 2 ? 3 : 4, hdrLen = ver === 2 ? 6 : 10;
+    let p = 0;
+    if (ver > 2 && (flags & 0x40)) p = ver === 4 ? synchsafe(data, 0) : 4 + be32(data, 0);
+
+    while (p + hdrLen <= data.length) {
+      if (data[p] === 0) break; // padding
+      const id = String.fromCharCode(...data.subarray(p, p + idLen));
+      let fsize = ver === 2 ? (data[p + 3] << 16) | (data[p + 4] << 8) | data[p + 5]
+                : ver === 4 ? synchsafe(data, p + 4) : be32(data, p + 4);
+      const fflags = ver === 2 ? 0 : data[p + 9];
+      let body = data.subarray(p + hdrLen, p + hdrLen + fsize);
+      p += hdrLen + fsize;
+      if (fsize <= 0) continue;
+      if (ver === 4) {
+        if (fflags & 0x0C) continue;            // compressed / encrypted
+        if (fflags & 0x01) body = body.subarray(4); // data length indicator
+        if (fflags & 0x02) body = unsync(body);
+      } else if (ver === 3 && (data[p - fsize - 1] & 0xC0)) {
+        continue;                                // compressed / encrypted (v2.3)
+      }
+      if (id === "TXXX" || id === "TXX") {
+        const [desc, value] = splitText(body[0], body.subarray(1));
+        if (desc) out.txxx[desc.toLowerCase()] = value;
+      } else if (id === "TIT2" || id === "TT2") {
+        out.title = decodeText(body[0], body.subarray(1));
+      } else if (id === "TPE1" || id === "TP1") {
+        out.artist = decodeText(body[0], body.subarray(1));
+      }
+    }
+    const intro = parseInt(out.txxx.intro, 10);
+    return {
+      title: clean(out.title), artist: clean(out.artist),
+      introMs: Number.isFinite(intro) && intro > 0 ? intro : null
+    };
+  } catch { return {}; }
+
+  function synchsafe(b, o) { return ((b[o] & 0x7f) << 21) | ((b[o + 1] & 0x7f) << 14) | ((b[o + 2] & 0x7f) << 7) | (b[o + 3] & 0x7f); }
+  function be32(b, o) { return ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0; }
+  function unsync(b) {
+    const r = []; for (let i = 0; i < b.length; i++) { r.push(b[i]); if (b[i] === 0xff && b[i + 1] === 0x00) i++; }
+    return Uint8Array.from(r);
+  }
+  function decoder(enc, bytes) {
+    if (enc === 0) return { dec: new TextDecoder("latin1"), bytes };
+    if (enc === 3) return { dec: new TextDecoder("utf-8"), bytes };
+    if (enc === 2) return { dec: new TextDecoder("utf-16be"), bytes };
+    // enc 1: UTF-16 with BOM
+    if (bytes[0] === 0xfe && bytes[1] === 0xff) return { dec: new TextDecoder("utf-16be"), bytes: bytes.subarray(2) };
+    if (bytes[0] === 0xff && bytes[1] === 0xfe) return { dec: new TextDecoder("utf-16le"), bytes: bytes.subarray(2) };
+    return { dec: new TextDecoder("utf-16le"), bytes };
+  }
+  function decodeText(enc, bytes) {
+    const { dec, bytes: b } = decoder(enc, bytes);
+    return dec.decode(b).split("\0")[0];
+  }
+  function splitText(enc, bytes) {
+    const wide = enc === 1 || enc === 2;
+    let i = 0;
+    if (wide) { while (i + 1 < bytes.length && !(bytes[i] === 0 && bytes[i + 1] === 0)) i += 2; }
+    else { while (i < bytes.length && bytes[i] !== 0) i++; }
+    const desc = decodeText(enc, bytes.subarray(0, i));
+    let rest = bytes.subarray(i + (wide ? 2 : 1));
+    if (enc === 1 && !(rest[0] === 0xfe || rest[0] === 0xff)) {
+      // value has its own BOM normally; if missing, reuse the description's byte order
+      const le = bytes[0] === 0xff;
+      return [desc, new TextDecoder(le ? "utf-16le" : "utf-16be").decode(rest).split("\0")[0]];
+    }
+    return [desc, decodeText(enc, rest)];
+  }
+  function clean(s) { s = (s || "").trim(); return s || null; }
+}
+
+/* Where the audio actually becomes inaudible (same threshold/window as DeckMate's SilenceTrimmer). */
+function detectEffectiveDuration(buffer) {
+  const THRESHOLD = 0.027, TAIL = 20;
+  const rate = buffer.sampleRate, total = buffer.length;
+  const start = Math.max(0, total - TAIL * rate);
+  let last = start;
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const ch = buffer.getChannelData(c);
+    for (let i = total - 1; i > last; i--) {
+      if (Math.abs(ch[i]) > THRESHOLD) { last = i; break; }
+    }
+  }
+  const t = last / rate;
+  return t > 0 ? t : buffer.duration;
+}
+
+/* ================================================================
+   SVG icons (text glyphs like ▶ render as emoji in Safari)
+   ================================================================ */
+const ICON = {
+  play:  '<svg viewBox="0 0 16 16"><path d="M4 2.5v11l9.5-5.5z"/></svg>',
+  pause: '<svg viewBox="0 0 16 16"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>',
+  stop:  '<svg viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/></svg>',
+  eject: '<svg viewBox="0 0 16 16"><path d="M8 2.5l5.5 6.5h-11zM2.5 11h11v2.5h-11z"/></svg>'
+};
+
+/* ================================================================
+   Deck
+   State: empty → loading → loaded ⇄ playing ⇄ paused
+   - Pause on the playing deck pauses it.
+   - Pause on any other loaded deck arms/disarms it in the follow queue.
+   - A deck finishing naturally starts the lowest-numbered armed deck.
+   - Stop fades out, rewinds and never advances the queue.
+   - Stop becomes Eject once the deck is idle.
+   ================================================================ */
+class Deck {
+  constructor(number) {
+    this.number = number;
+    this.state = "empty";
+    this.buffer = null;
+    this.duration = 0;          // display duration (may exclude trailing silence)
+    this.track = null;          // { libId, title, artist, introMs, fileName }
+    this.source = null;
+    this.offset = 0;            // seconds into the buffer when not playing
+    this.startedAt = 0;         // ctx time when the current source started
+    this.stopping = false;
+    this.armed = false;
+    this.queuePos = null;
+    this.playedToEnd = false;
+    this.gen = 0;               // invalidates pending loads/fades on clear
+    this.levelL = 0; this.levelR = 0;
+    this.status = "";
+    this.build();
+    if (ctx) this.attachGraph();
+    this.render();
+  }
+
+  build() {
+    const el = document.createElement("div");
+    el.className = "deck empty";
+    el.innerHTML = `
+      <div class="num">${this.number}<span class="dot" title="Played"></span></div>
+      <div class="info">
+        <div class="title">Empty</div>
+        <div class="sub"><span class="artist"></span><span class="queue"></span></div>
+        <div class="meta"><span class="intro" title="Vocals start around here — wrap up talking before then"></span><span class="status"></span></div>
+      </div>
+      <div class="vu" title="Level"><div class="bar"><i></i></div><div class="bar"><i></i></div></div>
+      <div class="times">
+        <div class="clock"><span class="pos">00:00</span><span class="left"></span></div>
+        <div class="progress"><div class="track"><div class="fill"></div></div><div class="thumb"></div></div>
+      </div>
+      <div class="ctrls">
+        <button type="button" class="play" title="Play">${ICON.play}</button>
+        <button type="button" class="pause" title="Pause / arm to follow">${ICON.pause}</button>
+        <button type="button" class="stop" title="Stop">${ICON.stop}</button>
+      </div>`;
+    this.el = el;
+    const q = s => el.querySelector(s);
+    this.ui = {
+      title: q(".title"), artist: q(".artist"), queue: q(".queue"), intro: q(".intro"), status: q(".status"),
+      pos: q(".pos"), left: q(".left"), fill: q(".fill"), thumb: q(".thumb"), progress: q(".progress"),
+      meterL: el.querySelectorAll(".vu i")[0], meterR: el.querySelectorAll(".vu i")[1],
+      play: q(".play"), pause: q(".pause"), stop: q(".stop")
+    };
+    this.ui.play.onclick = () => this.play();
+    this.ui.pause.onclick = () => this.pausePressed();
+    this.ui.stop.onclick = () => (this.state === "loaded" ? this.eject() : this.stop());
+
+    // Drop target: library rows or audio files straight from Finder.
+    el.addEventListener("dragover", e => {
+      if (!isLoadableDrag(e)) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = "copy"; el.classList.add("drop-target");
+    });
+    el.addEventListener("dragleave", () => el.classList.remove("drop-target"));
+    el.addEventListener("drop", e => {
+      el.classList.remove("drop-target");
+      if (!isLoadableDrag(e)) return;
+      e.preventDefault(); e.stopPropagation();
+      audio();
+      const id = draggingId;
+      draggingId = null;
+      if (id != null && library.byId.has(id)) { this.load(library.byId.get(id)); return; }
+      const file = [...e.dataTransfer.files].find(f => AUDIO_EXT.test(f.name));
+      if (file) this.load(library.adHoc(file));
+    });
+
+    // Scrubbing (opt-in from Settings).
+    this.ui.progress.addEventListener("pointerdown", e => {
+      if (!settings.scrubbing || !this.buffer || this.state === "loading") return;
+      e.preventDefault();
+      const bar = this.ui.progress;
+      bar.setPointerCapture(e.pointerId);
+      const frac = ev => Math.min(1, Math.max(0, (ev.clientX - bar.getBoundingClientRect().left) / bar.clientWidth));
+      this.scrubbing = true;
+      this.scrubFrac = frac(e);
+      const move = ev => { this.scrubFrac = frac(ev); };
+      const up = ev => {
+        bar.removeEventListener("pointermove", move);
+        bar.removeEventListener("pointerup", up);
+        bar.removeEventListener("pointercancel", up);
+        this.scrubbing = false;
+        if (ev.type === "pointerup") this.seek(frac(ev) * this.duration);
+      };
+      bar.addEventListener("pointermove", move);
+      bar.addEventListener("pointerup", up);
+      bar.addEventListener("pointercancel", up);
+    });
+  }
+
+  attachGraph() {
+    this.gain = ctx.createGain();
+    this.gain.connect(ctx.destination);
+    const split = ctx.createChannelSplitter(2);
+    this.gain.connect(split);
+    this.anL = ctx.createAnalyser(); this.anR = ctx.createAnalyser();
+    this.anL.fftSize = this.anR.fftSize = 512;
+    split.connect(this.anL, 0); split.connect(this.anR, 1);
+    this.meterBuf = new Float32Array(this.anL.fftSize);
+  }
+
+  get position() {
+    if (this.state === "playing") return Math.min(this.buffer.duration, this.offset + (ctx.currentTime - this.startedAt));
+    return this.offset;
+  }
+
+  async load(entry) {
+    if (this.state === "playing" || this.state === "paused") {
+      this.setStatus("Stop this deck before replacing its track"); this.render(); return;
+    }
+    const gen = ++this.gen;
+    this.clearArm();
+    this.buffer = null; this.offset = 0; this.playedToEnd = false;
+    this.state = "loading";
+    this.track = { libId: entry.id, title: entry.title || entry.name, artist: entry.artist || "", introMs: entry.introMs, fileName: entry.file.name };
+    this.setStatus("Loading…");
+    this.render(); library.refreshDeckBadges();
+    try {
+      const [bytes, tags] = await Promise.all([entry.file.arrayBuffer(), entry.tagsRead ? null : readId3(entry.file)]);
+      if (tags) library.applyTags(entry, tags);
+      const buffer = await audio().decodeAudioData(bytes);
+      if (gen !== this.gen) return; // cleared or reloaded meanwhile
+      this.buffer = buffer;
+      this.duration = settings.trimSilence ? detectEffectiveDuration(buffer) : buffer.duration;
+      this.track = { libId: entry.id, title: entry.title || entry.name, artist: entry.artist || "", introMs: entry.introMs, fileName: entry.file.name };
+      this.state = "loaded";
+      this.setStatus("Loaded");
+    } catch (err) {
+      if (gen !== this.gen) return;
+      this.reset();
+      this.setStatus(`Load failed: ${err && err.message ? err.message : "unsupported or damaged file"}`);
+    }
+    this.render(); library.refreshDeckBadges();
+  }
+
+  play() {
+    if (!this.buffer || this.stopping || this.state === "playing" || this.state === "loading") return;
+    audio();
+    this.clearArm();
+    if (this.offset >= this.buffer.duration - 0.05) this.offset = 0;
+    try {
+      this.startSource(this.offset);
+      this.state = "playing";
+      this.setStatus("Playing");
+    } catch (err) {
+      this.setStatus(`Playback failed: ${err.message}`);
+    }
+    this.render();
+  }
+
+  startSource(offset) {
+    const c = ctx;
+    const src = c.createBufferSource();
+    src.buffer = this.buffer;
+    src.connect(this.gain);
+    this.gain.gain.cancelScheduledValues(c.currentTime);
+    this.gain.gain.setValueAtTime(1, c.currentTime);
+    src.onended = () => this.onSourceEnded(src);
+    src.start(0, offset);
+    this.source = src;
+    this.offset = offset;
+    this.startedAt = c.currentTime;
+  }
+
+  killSource() {
+    if (!this.source) return;
+    const src = this.source;
+    this.source = null;
+    src.onended = null;
+    try { src.stop(); } catch { /* already stopped */ }
+    src.disconnect();
+  }
+
+  pausePressed() {
+    if (this.state === "playing") {
+      if (this.stopping) return;
+      this.offset = this.position;
+      this.killSource();
+      this.state = "paused";
+      this.setStatus("Paused");
+    } else if (this.state === "loaded" || this.state === "paused") {
+      if (this.armed) this.clearArm(); else grid.arm(this);
+    }
+    this.render();
+  }
+
+  stop() {
+    if (this.stopping || (this.state !== "playing" && this.state !== "paused")) return;
+    if (this.state === "paused") { this.finishStop(); return; }
+    const fade = Math.max(0, Number(settings.fadeSec) || 0);
+    this.stopping = true;
+    this.setStatus(fade ? "Stopping (fade out)" : "Stopped");
+    const now = ctx.currentTime, g = this.gain.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(0, now + fade);
+    const gen = this.gen;
+    setTimeout(() => { if (gen === this.gen && this.stopping) this.finishStop(); }, fade * 1000);
+    this.render();
+  }
+
+  finishStop() {
+    this.killSource();
+    this.stopping = false;
+    this.offset = 0;
+    this.state = "loaded";
+    if (this.gain) { this.gain.gain.cancelScheduledValues(ctx.currentTime); this.gain.gain.setValueAtTime(1, ctx.currentTime); }
+    this.setStatus("Stopped");
+    this.render();
+  }
+
+  onSourceEnded(src) {
+    if (src !== this.source) return;
+    if (this.stopping) { this.finishStop(); return; } // ran out during a manual fade: still a manual stop
+    this.source = null;
+    this.offset = 0;
+    this.state = "loaded";
+    this.playedToEnd = true;
+    this.setStatus("Played");
+    this.render();
+    grid.finishedNaturally(this);
+  }
+
+  seek(seconds) {
+    if (!this.buffer) return;
+    const t = Math.min(this.buffer.duration, Math.max(0, seconds));
+    if (this.state === "playing" && !this.stopping) { this.killSource(); this.startSource(t); }
+    else this.offset = t;
+    this.render();
+  }
+
+  eject() {
+    if (this.state !== "loaded") return;
+    this.reset(); this.render(); library.refreshDeckBadges();
+  }
+
+  /** Unconditional clear (Clear all decks). */
+  forceClear() { this.reset(); this.render(); }
+
+  reset() {
+    this.gen++;
+    this.killSource();
+    if (this.gain) { this.gain.gain.cancelScheduledValues(ctx.currentTime); this.gain.gain.setValueAtTime(1, ctx.currentTime); }
+    this.buffer = null; this.track = null; this.duration = 0; this.offset = 0;
+    this.stopping = false; this.playedToEnd = false; this.state = "empty";
+    this.levelL = this.levelR = 0;
+    this.clearArm();
+    this.setStatus("");
+  }
+
+  arm(pos) { this.armed = true; this.queuePos = pos; this.setStatus(`Armed (#${pos})`); this.render(); }
+  clearArm() {
+    if (!this.armed) return;
+    this.armed = false; this.queuePos = null;
+    if (this.state === "loaded" || this.state === "paused") this.setStatus(this.state === "paused" ? "Paused" : "Loaded");
+    this.render();
+    grid.renumber();
+  }
+
+  setStatus(s) { this.status = s; }
+
+  /** Structural UI — called on state changes. */
+  render() {
+    const u = this.ui, s = this.state;
+    this.el.classList.toggle("empty", s === "empty");
+    this.el.classList.toggle("playing", s === "playing");
+    this.el.classList.toggle("played", this.playedToEnd);
+    this.el.classList.toggle("armed", this.armed);
+    this.el.dataset.state = s;
+    u.title.textContent = this.track ? this.track.title : (this.status.startsWith("Load failed") ? this.status : "Empty");
+    u.artist.textContent = this.track ? this.track.artist : "";
+    u.queue.textContent = this.armed ? `${this.track && this.track.artist ? " — " : ""}queue #${this.queuePos}` : "";
+    u.status.textContent = this.status;
+    u.status.title = this.status;
+    u.play.disabled = !this.buffer || this.stopping || s === "playing";
+    u.pause.disabled = !this.buffer;
+    const ejectMode = s === "loaded" || s === "empty" || s === "loading";
+    u.stop.innerHTML = ejectMode ? ICON.eject : ICON.stop;
+    u.stop.title = ejectMode ? "Eject" : `Stop (${settings.fadeSec}s fade)`;
+    u.stop.disabled = s === "empty" || s === "loading" || this.stopping;
+    this.tick(true);
+  }
+
+  /** Per-frame UI — clocks, progress, warnings and meters. */
+  tick(force) {
+    const u = this.ui;
+    const hasAudio = !!this.buffer;
+    const pos = hasAudio ? (this.scrubbing ? this.scrubFrac * this.duration : this.position) : 0;
+    const left = Math.max(0, this.duration - pos);
+    const playing = this.state === "playing";
+    setText(u.pos, fmt(pos));
+    setText(u.left, hasAudio ? `-${fmt(left)}` : "");
+    const pct = hasAudio && this.duration > 0 ? Math.min(100, pos / this.duration * 100) : 0;
+    u.fill.style.width = pct + "%";
+    u.thumb.style.left = pct + "%";
+
+    const nearEnd = playing && left <= settings.warnSec;
+    let introText = "", vocals = false;
+    if (this.track && this.track.introMs) {
+      const remaining = this.track.introMs / 1000 - pos;
+      if (remaining > 0) {
+        introText = `Intro ${fmt(remaining)}`;
+        vocals = playing && remaining <= settings.warnSec;
+      }
+    }
+    setText(u.intro, introText);
+    this.el.classList.toggle("near-end", nearEnd);
+    this.el.classList.toggle("vocals", vocals && !nearEnd);
+
+    // Meters
+    let tL = 0, tR = 0;
+    if (playing && this.anL) {
+      tL = peak(this.anL, this.meterBuf);
+      tR = this.buffer.numberOfChannels > 1 ? peak(this.anR, this.meterBuf) : tL;
+    }
+    this.levelL += (Math.min(1, tL * 1.6) - this.levelL) * 0.5;
+    this.levelR += (Math.min(1, tR * 1.6) - this.levelR) * 0.5;
+    u.meterL.style.height = (this.levelL * 100).toFixed(1) + "%";
+    u.meterR.style.height = (this.levelR * 100).toFixed(1) + "%";
+  }
+}
+
+function peak(analyser, buf) {
+  analyser.getFloatTimeDomainData(buf);
+  let m = 0;
+  for (let i = 0; i < buf.length; i++) { const a = Math.abs(buf[i]); if (a > m) m = a; }
+  return m;
+}
+function setText(node, text) { if (node.textContent !== text) node.textContent = text; }
+let draggingId = null; // library row being dragged (Safari hides custom drag types during dragover)
+function isLoadableDrag(e) {
+  if (draggingId != null) return true;
+  const t = e.dataTransfer && e.dataTransfer.types;
+  return !!t && [...t].includes("Files");
+}
+
+/* ================================================================
+   Deck grid: follow queue coordinator
+   ================================================================ */
+const decks = [];
+const grid = {
+  arm(deck) {
+    const next = decks.filter(d => d.armed).length + 1;
+    deck.arm(next);
+    this.renumber();
+  },
+  renumber() {
+    const armed = decks.filter(d => d.armed).sort((a, b) => a.queuePos - b.queuePos);
+    armed.forEach((d, i) => { if (d.queuePos !== i + 1) d.arm(i + 1); });
+  },
+  finishedNaturally(finished) {
+    finished.clearArm();
+    const next = decks.filter(d => d.armed).sort((a, b) => a.queuePos - b.queuePos)[0];
+    if (!next) return;
+    next.clearArm();
+    next.play();
+  },
+  setCount(n) {
+    while (decks.length < n) {
+      const d = new Deck(decks.length + 1);
+      decks.push(d);
+      $("#decks").appendChild(d.el);
+    }
+    while (decks.length > n) {
+      const d = decks[decks.length - 1];
+      if (d.state !== "empty") return false;
+      decks.pop();
+      d.el.remove();
+    }
+    return true;
+  },
+  firstEmpty() { return decks.find(d => d.state === "empty"); }
+};
+
+/* ================================================================
+   Library: the chosen folder's audio files (no database)
+   ================================================================ */
+const library = {
+  entries: [],
+  byId: new Map(),
+  nextId: 1,
+  rowsById: new Map(),
+  selectedId: null,
+  sort: { key: "folder", desc: false },
+  scanToken: 0,
+
+  makeEntry(file, relPath) {
+    const parsed = parseFileName(file.name);
+    const parts = (relPath || file.name).split("/");
+    const entry = {
+      id: this.nextId++, file, relPath: relPath || file.name,
+      folder: parts.length > 2 ? parts.slice(1, -1).join("/") : "",
+      name: parsed.name, title: parsed.title || parsed.name, artist: parsed.artist || "",
+      australian: parsed.australian, explicit: parsed.explicit,
+      duration: null, introMs: null, tagsRead: false
+    };
+    this.byId.set(entry.id, entry);
+    return entry;
+  },
+
+  /** A file dropped straight from Finder onto a deck, not part of the listed folder. */
+  adHoc(file) { return this.makeEntry(file, file.name); },
+
+  setFiles(items, rootName) {
+    // items: [{file, relPath}]
+    this.byId.clear();
+    this.entries = items
+      .filter(it => AUDIO_EXT.test(it.file.name) && !it.file.name.startsWith("."))
+      .map(it => this.makeEntry(it.file, it.relPath));
+    // keep entries for tracks still sitting on decks so their badges/drag still resolve
+    $("#folderInfo").textContent = rootName ? `${rootName} — ${this.entries.length} audio file${this.entries.length === 1 ? "" : "s"}` : "No folder selected";
+    $("#folderInfo").title = rootName || "";
+    this.selectedId = null;
+    this.render();
+    this.scanDetails();
+  },
+
+  applyTags(entry, tags) {
+    if (tags.title) entry.title = tags.title;
+    if (tags.artist) entry.artist = tags.artist;
+    if (tags.introMs) entry.introMs = tags.introMs;
+    entry.tagsRead = true;
+  },
+
+  /** Background pass: tags + durations, a file at a time so the UI stays responsive. */
+  async scanDetails() {
+    const token = ++this.scanToken;
+    const probe = new Audio();
+    probe.preload = "metadata";
+    for (const entry of this.entries) {
+      if (token !== this.scanToken) return;
+      if (!entry.tagsRead) this.applyTags(entry, await readId3(entry.file));
+      entry.duration = await new Promise(resolve => {
+        const url = URL.createObjectURL(entry.file);
+        const done = v => { clearTimeout(timer); probe.onloadedmetadata = probe.onerror = null; URL.revokeObjectURL(url); resolve(v); };
+        const timer = setTimeout(() => done(null), 4000);
+        probe.onloadedmetadata = () => done(isFinite(probe.duration) ? probe.duration : null);
+        probe.onerror = () => done(null);
+        probe.src = url;
+      });
+      if (token !== this.scanToken) return;
+      this.updateRow(entry);
+    }
+    probe.removeAttribute("src");
+  },
+
+  sorted() {
+    const { key, desc } = this.sort;
+    const deckOf = e => { const d = decks.find(d => d.track && d.track.libId === e.id); return d ? d.number : 999; };
+    const val = e => key === "deck" ? deckOf(e)
+      : key === "duration" ? (e.duration ?? Infinity)
+      : key === "intro" ? (e.introMs ?? Infinity)
+      : key === "flags" ? (e.australian ? 0 : 2) + (e.explicit ? 0 : 1)
+      : key === "folder" ? `${e.folder}\u0000${e.relPath}`.toLowerCase()
+      : String(e[key] || "").toLowerCase();
+    const q = $("#search").value.trim().toLowerCase();
+    const words = q ? q.split(/\s+/) : [];
+    const list = this.entries.filter(e => {
+      if (!words.length) return true;
+      const hay = `${e.title} ${e.artist} ${e.folder} ${e.name}`.toLowerCase();
+      return words.every(w => hay.includes(w));
+    });
+    list.sort((a, b) => {
+      const va = val(a), vb = val(b);
+      const r = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb), undefined, { numeric: true });
+      return desc ? -r : r;
+    });
+    return list;
+  },
+
+  render() {
+    const list = this.sorted();
+    const tbody = $("#rows");
+    this.rowsById.clear();
+    const frag = document.createDocumentFragment();
+    for (const e of list) {
+      const tr = document.createElement("tr");
+      tr.dataset.id = e.id;
+      tr.draggable = true;
+      this.fillRow(tr, e);
+      this.rowsById.set(e.id, tr);
+      frag.appendChild(tr);
+    }
+    tbody.replaceChildren(frag);
+    document.querySelectorAll("thead th").forEach(th => {
+      th.classList.toggle("sorted", th.dataset.sort === this.sort.key);
+      th.classList.toggle("desc", th.dataset.sort === this.sort.key && this.sort.desc);
+    });
+    $("#count").textContent = this.entries.length ? (list.length === this.entries.length ? `${list.length} files` : `${list.length} of ${this.entries.length}`) : "";
+    $("#emptyLib").style.display = this.entries.length ? "none" : "";
+    if (this.entries.length && !list.length) { $("#emptyLib").style.display = ""; $("#emptyLib").textContent = "No matches."; }
+    else $("#emptyLib").textContent = "Choose a folder, or drop one here, to list its audio files.";
+  },
+
+  fillRow(tr, e) {
+    const deck = decks.find(d => d.track && d.track.libId === e.id);
+    tr.classList.toggle("on-deck", !!deck);
+    tr.classList.toggle("selected", e.id === this.selectedId);
+    tr.title = e.relPath;
+    tr.innerHTML =
+      `<td class="num-col">${deck ? `<span>${deck.number}</span>` : ""}</td>` +
+      `<td>${esc(e.title)}</td><td>${esc(e.artist)}</td>` +
+      `<td class="c-time">${e.duration != null ? fmt(e.duration) : ""}</td>` +
+      `<td class="c-intro">${e.introMs ? fmt(e.introMs / 1000) : ""}</td>` +
+      `<td class="c-folder">${esc(e.folder)}</td>` +
+      `<td class="c-flags">${e.australian ? '<span class="flag a" title="Australian">A</span>' : ""}${e.explicit ? '<span class="flag e" title="Explicit">E</span>' : ""}</td>`;
+  },
+
+  updateRow(e) { const tr = this.rowsById.get(e.id); if (tr) this.fillRow(tr, e); },
+  refreshDeckBadges() { this.entries.forEach(e => this.updateRow(e)); },
+
+  select(id, scroll) {
+    const prev = this.rowsById.get(this.selectedId);
+    if (prev) prev.classList.remove("selected");
+    this.selectedId = id;
+    const tr = this.rowsById.get(id);
+    if (tr) { tr.classList.add("selected"); if (scroll) tr.scrollIntoView({ block: "nearest" }); }
+  },
+
+  loadToNextEmpty(id) {
+    const entry = this.byId.get(id);
+    if (!entry) return;
+    const deck = grid.firstEmpty();
+    if (!deck) { flashMsg("No empty deck — eject one first"); return; }
+    deck.load(entry);
+  }
+};
+
+let msgTimer;
+function flashMsg(text) {
+  const m = $("#libMsg"); m.textContent = text;
+  clearTimeout(msgTimer); msgTimer = setTimeout(() => { m.textContent = ""; }, 3500);
+}
+
+/* ---------- folder picking ---------- */
+$("#chooseFolder").onclick = () => $("#folderInput").click();
+$("#folderInput").addEventListener("change", e => {
+  const files = [...e.target.files];
+  if (!files.length) return;
+  const root = (files[0].webkitRelativePath || "").split("/")[0] || "Folder";
+  library.setFiles(files.map(f => ({ file: f, relPath: f.webkitRelativePath || f.name })), root);
+  e.target.value = "";
+});
+
+/* Dropping a folder (or loose files) from Finder onto the library */
+const libEl = $("#library");
+libEl.addEventListener("dragover", e => {
+  if (draggingId != null || ![...e.dataTransfer.types].includes("Files")) return;
+  e.preventDefault(); libEl.classList.add("drop-target");
+});
+libEl.addEventListener("dragleave", e => { if (!libEl.contains(e.relatedTarget)) libEl.classList.remove("drop-target"); });
+libEl.addEventListener("drop", async e => {
+  libEl.classList.remove("drop-target");
+  if (draggingId != null || ![...e.dataTransfer.types].includes("Files")) return;
+  e.preventDefault();
+  const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const out = [];
+  let rootName = null;
+  if (entries.length === 1 && entries[0].isDirectory) {
+    rootName = entries[0].name;
+    await walk(entries[0], entries[0].name, out);
+  } else {
+    rootName = "Dropped files";
+    for (const en of entries) await walk(en, `${rootName}/${en.name}`, out);
+  }
+  library.setFiles(out, rootName);
+});
+async function walk(entry, path, out) {
+  if (entry.isFile) {
+    const file = await new Promise((res, rej) => entry.file(res, rej)).catch(() => null);
+    if (file) out.push({ file, relPath: path });
+  } else if (entry.isDirectory) {
+    const reader = entry.createReader();
+    for (;;) {
+      const batch = await new Promise((res, rej) => reader.readEntries(res, rej)).catch(() => []);
+      if (!batch.length) break;
+      for (const child of batch) await walk(child, entry.isDirectory && path ? `${path}/${child.name}` : child.name, out);
+    }
+  }
+}
+
+/* Never let a stray drop navigate the page away (that would stop everything on air). */
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => e.preventDefault());
+
+/* ---------- library interactions ---------- */
+const rowsEl = $("#rows");
+rowsEl.addEventListener("click", e => { const tr = e.target.closest("tr"); if (tr) library.select(+tr.dataset.id); });
+rowsEl.addEventListener("dblclick", e => { const tr = e.target.closest("tr"); if (tr) library.loadToNextEmpty(+tr.dataset.id); });
+rowsEl.addEventListener("dragstart", e => {
+  const tr = e.target.closest("tr"); if (!tr) return;
+  library.select(+tr.dataset.id);
+  draggingId = +tr.dataset.id;
+  e.dataTransfer.setData("application/x-deckmate", tr.dataset.id);
+  e.dataTransfer.setData("text/plain", library.byId.get(+tr.dataset.id).title);
+  e.dataTransfer.effectAllowed = "copy";
+});
+document.querySelectorAll("thead th").forEach(th => th.addEventListener("click", () => {
+  const key = th.dataset.sort;
+  library.sort = { key, desc: library.sort.key === key ? !library.sort.desc : false };
+  library.render();
+}));
+rowsEl.addEventListener("dragend", () => { draggingId = null; });
+$("#search").addEventListener("input", () => library.render());
+$("#search").addEventListener("keydown", e => {
+  if (e.key === "ArrowDown") { e.preventDefault(); moveSelection(1); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); moveSelection(-1); }
+  else if (e.key === "Enter") {
+    e.preventDefault();
+    const first = rowsEl.querySelector("tr.selected") || rowsEl.querySelector("tr");
+    if (first) library.loadToNextEmpty(+first.dataset.id);
+  } else if (e.key === "Escape") { e.target.value = ""; library.render(); }
+});
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input, select, textarea, button")) return;
+  if (library.selectedId == null) return;
+  if (e.key === "ArrowDown") { e.preventDefault(); moveSelection(1); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); moveSelection(-1); }
+  else if (e.key === "Enter") { e.preventDefault(); library.loadToNextEmpty(library.selectedId); }
+});
+function moveSelection(dir) {
+  const rows = [...rowsEl.children];
+  if (!rows.length) return;
+  const i = rows.findIndex(r => +r.dataset.id === library.selectedId);
+  const next = rows[Math.min(rows.length - 1, Math.max(0, i < 0 ? 0 : i + dir))];
+  library.select(+next.dataset.id, true);
+}
+
+/* ---------- top bar ---------- */
+$("#clearAll").onclick = () => {
+  const busy = decks.some(d => d.state === "playing" || d.state === "paused");
+  if (busy && !confirm("Some decks are playing or paused. Stop and clear every deck?")) return;
+  decks.forEach(d => d.forceClear());
+  library.refreshDeckBadges();
+};
+$("#settingsBtn").onclick = () => { const p = $("#settingsPanel"); p.hidden = !p.hidden; };
+
+function bindSetting(id, key, kind) {
+  const input = $(id);
+  if (kind === "check") input.checked = !!settings[key]; else input.value = settings[key];
+  input.addEventListener("change", () => {
+    if (kind === "check") settings[key] = input.checked;
+    else if (input.tagName === "SELECT") settings[key] = Number(input.value);
+    else {
+      const v = Number(input.value);
+      const min = Number(input.min), max = Number(input.max);
+      if (!isFinite(v)) { input.value = settings[key]; return; }
+      settings[key] = Math.min(max, Math.max(min, v));
+      input.value = settings[key];
+    }
+    applySettings(key);
+    saveSettings();
+  });
+}
+function applySettings(key) {
+  document.body.classList.toggle("scrub", !!settings.scrubbing);
+  if (key === "deckCount") {
+    if (!grid.setCount(Number(settings.deckCount))) {
+      flashMsg(`Eject decks above ${settings.deckCount} before reducing the deck count`);
+      settings.deckCount = decks.length;
+      $("#setDecks").value = decks.length;
+    }
+  }
+  if (key === "trimSilence") {
+    decks.forEach(d => { if (d.buffer) d.duration = settings.trimSilence ? detectEffectiveDuration(d.buffer) : d.buffer.duration; });
+  }
+  decks.forEach(d => d.render());
+}
+bindSetting("#setDecks", "deckCount");
+bindSetting("#setFade", "fadeSec");
+bindSetting("#setWarn", "warnSec");
+bindSetting("#setScrub", "scrubbing", "check");
+bindSetting("#setTrim", "trimSilence", "check");
+
+/* Warn before closing/reloading while anything is on air. */
+window.addEventListener("beforeunload", e => {
+  if (decks.some(d => d.state === "playing" || d.state === "paused")) { e.preventDefault(); e.returnValue = ""; }
+});
+
+/* ---------- start ---------- */
+grid.setCount(Number(settings.deckCount) || 10);
+applySettings();
+library.render();
+(function frame() { decks.forEach(d => d.tick()); requestAnimationFrame(frame); })();
+
+// Exposed for automated checks only.
+window.__deckmate = { decks, library, grid, settings, parseFileName, readId3 };
+</script>
+</body>
+</html>
