@@ -1,14 +1,47 @@
 # DeckMate Mini (Mac)
 
-A drastically simpler DeckMate: no database, no scanner, no installer. It's one HTML file that runs in Safari or Chrome on a Mac and plays out of the Mac's normal sound output (the 3.5mm headphone jack).
+A drastically simpler DeckMate: no database, no scanner. The playout is one HTML file (`DeckMate-Mini.html`). Run it either as a Mac app or straight in Safari/Chrome. Audio plays out of the Mac's normal sound output (the 3.5mm headphone jack).
 
-## Running it
+## Running it in a browser
 
 1. Copy `DeckMate-Mini.html` onto the Mac (anywhere, e.g. the Desktop or Documents).
 2. Double-click it. It opens in your default browser.
 3. Click **Choose folder…** and pick the folder of audio. Subfolders are included. You can also drag a folder from Finder onto the library list.
 
 Set the Mac's output to the headphone jack in System Settings → Sound → Output. All decks play through that output.
+
+## The Mac app (recommended for on-air use)
+
+`app/` wraps the same page in a native Mac app, **DeckMate Mini.app**, that runs on Apple silicon (including the MacBook Neo) and Intel. Compared with the browser version, it:
+- runs in its own window with a Dock icon and no tabs to close by accident.
+- remembers the folder and reopens it at launch. Use **File → Choose Folder… (⌘O)** to change it.
+- asks with a native sheet before closing or quitting while a deck is playing or paused. The audio keeps playing while you decide.
+- stops the Mac idle-sleeping while a deck is playing. Closing the lid still sleeps it.
+
+### Getting the app
+
+GitHub builds it automatically whenever anything under `mac/` changes on the `Mac` branch.
+1. On GitHub, open the repo's **Actions** tab, then the latest **Build DeckMate Mini (Mac app)** run.
+2. Under **Artifacts**, download **DeckMate-Mini-app** and unzip it. It contains `DeckMate-Mini.zip`; unzip that too.
+3. Drag **DeckMate Mini.app** into **Applications**.
+
+### First launch
+
+The app isn't signed with a paid Apple Developer ID, so macOS blocks it the first time:
+1. Double-click the app. When macOS says it can't verify it, click **Done**.
+2. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to DeckMate Mini. Confirm.
+
+After that it opens normally. If your folder is in Music, Documents, Desktop or Downloads, macOS asks once whether DeckMate Mini can access it. Click **Allow**.
+
+### Building it yourself (optional)
+
+On a Mac with the Command Line Tools (`xcode-select --install`):
+
+```bash
+mac/app/build.sh
+```
+
+The app ends up in `mac/app/build/`.
 
 ## Using it
 
