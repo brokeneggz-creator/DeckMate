@@ -1,0 +1,300 @@
+<Window x:Class="DeckMate.Playout.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:DeckMate.Playout"
+        xmlns:vm="clr-namespace:DeckMate.Playout.ViewModels"
+        xmlns:conv="clr-namespace:DeckMate.Playout.Converters"
+        xmlns:controls="clr-namespace:DeckMate.Playout.Controls"
+        mc:Ignorable="d"
+        Title="DeckMate — MiniDisc Playout" Height="1000" Width="960" MinWidth="680" MinHeight="660" UseLayoutRounding="True" FontFamily="Segoe UI"
+        Background="#B9BEC2">
+    <Window.DataContext>
+        <vm:DeckGridViewModel />
+    </Window.DataContext>
+    <Window.Resources>
+        <conv:LevelToHeightConverter x:Key="LevelToHeight" MaxHeight="32" />
+        <conv:EmptyStringToVisibilityConverter x:Key="EmptyToCollapsed" />
+        <Style TargetType="Button">
+            <Setter Property="Width" Value="27" />
+            <Setter Property="Height" Value="27" />
+            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="Background" Value="#CDD2D5" />
+            <Setter Property="Foreground" Value="#172522" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#E5E7EB" />
+        </Style>
+
+
+
+        <!-- Flat track-button chrome shared by the scrub bar's filled/unfilled halves -->
+        <Style x:Key="ScrubTrackButtonStyle" TargetType="RepeatButton">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="2" Height="5" VerticalAlignment="Center" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Deck scrub bar: same slim look as the old ProgressBar, but a real Slider underneath for click/drag seeking -->
+        <Style x:Key="ScrubberStyle" TargetType="Slider">
+            <Setter Property="Minimum" Value="0" />
+            <Setter Property="Maximum" Value="100" />
+            <Setter Property="IsMoveToPointEnabled" Value="True" />
+            <Setter Property="Height" Value="14" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Track x:Name="PART_Track">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Style="{StaticResource ScrubTrackButtonStyle}" Background="#34D399" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Style="{StaticResource ScrubTrackButtonStyle}" Background="#374151" />
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Width="10" Height="10" Focusable="False">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Ellipse Fill="White" />
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DeckCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="#273330" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="Margin" Value="6,1" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                    <Setter Property="Background" Value="#243047" />
+                </DataTrigger>
+                <!-- Faded red = already played this load; a quieter, persistent version of the near-end warning below -->
+                <DataTrigger Binding="{Binding HasPlayedToEnd}" Value="True">
+                    <Setter Property="BorderBrush" Value="#663B3B" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsArmed}" Value="True">
+                    <Setter Property="BorderBrush" Value="#FBBF24" />
+                </DataTrigger>
+                <!-- Vocals about to start after the intro — a "wrap up talking" cue -->
+                <DataTrigger Binding="{Binding IsApproachingVocals}" Value="True">
+                    <Setter Property="BorderBrush" Value="#8B5CF6" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsNearEnd}" Value="True">
+                    <Setter Property="BorderBrush" Value="#EF4444" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <Menu DockPanel.Dock="Top" Background="#E4E6E8" Foreground="#172522">
+            <MenuItem Header="File">
+                <MenuItem Header="Refresh (Clear All Decks)" Click="Refresh_Click" />
+                <MenuItem Header="Exit" Click="Exit_Click" />
+            </MenuItem>
+            <MenuItem Header="Windows">
+                <MenuItem Header="Merge Windows" Click="MergeWindows_Click" />
+                <MenuItem Header="Split Library and Decks" Click="SplitWindows_Click" />
+            </MenuItem>
+            <MenuItem Header="Settings" Click="OpenSettings_Click" />
+        </Menu>
+
+        <Button DockPanel.Dock="Top" Content="DECKMATE  /  DIGITAL PLAYOUT SYSTEM     •     10 DECKS" Click="MergeWindows_Click"
+                Width="Auto" Height="Auto" HorizontalAlignment="Left" Margin="12,2,0,2" Padding="6,2" FontSize="11" />
+
+        <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="5"/><RowDefinition x:Name="LibraryRow" Height="230" MinHeight="180"/></Grid.RowDefinitions><GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" Background="#969FA3"/>
+
+            <Border Grid.Row="2" x:Name="EmbeddedLibraryBorder" Visibility="Visible"
+                    BorderBrush="#2A3547" BorderThickness="1,0,0,0">
+                <controls:LibrarySearchPanel />
+            </Border>
+
+        <ItemsControl Grid.Row="0" ItemsSource="{Binding Decks}" AllowDrop="True">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <UniformGrid Rows="10" Columns="1" />
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate>
+                <Border Style="{StaticResource DeckCardStyle}"
+                        AllowDrop="True"
+                        local:DeckDropBehavior.Enabled="True">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="26" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="38" />
+                            <ColumnDefinition Width="112" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Grid Grid.Column="0" Width="24" Height="24" VerticalAlignment="Center">
+                            <Border Background="#374151" CornerRadius="4">
+                                <TextBlock Foreground="#E5E7EB" Text="{Binding DeckNumber}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" FontSize="12" />
+                            </Border>
+                            <!-- Marks a track that has played through to the end at least once; cleared only by loading a new track or ejecting -->
+                            <Border Width="9" Height="9" CornerRadius="5" Background="#34D399"
+                                    BorderBrush="#1F2937" BorderThickness="1.5"
+                                    HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                    Margin="0,0,-3,-3"
+                                    ToolTip="Played">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasPlayedToEnd}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                            </Border>
+                        </Grid>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
+                            <controls:MarqueeTextBlock Text="{Binding TrackTitle}" Height="16" HorizontalAlignment="Stretch" />
+                            <TextBlock FontSize="12" Foreground="#D1D5DB" Margin="0,0,0,0">
+                                <TextBlock.Text>
+                                    <MultiBinding StringFormat="{}{0}{1}">
+                                        <Binding Path="TrackArtist" />
+                                        <Binding Path="QueuePosition" StringFormat=" — queue #{0}" TargetNullValue="" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                            <DockPanel><TextBlock Text="{Binding StatusText}" DockPanel.Dock="Right" FontSize="10" Foreground="#9CAB9F" TextTrimming="CharacterEllipsis" MaxWidth="160" ToolTip="{Binding StatusText}"/><TextBlock Text="{Binding IntroText}" FontSize="11" FontWeight="Bold" Foreground="#A78BFA"
+                                       Margin="0,0,0,0" ToolTip="Vocals start around here — wrap up talking before then"
+                                       Visibility="{Binding IntroText, Converter={StaticResource EmptyToCollapsed}}" /></DockPanel>
+                        </StackPanel>
+
+                        <Border Grid.Column="2" Background="#101D18" CornerRadius="4" Padding="4" Margin="4,0" VerticalAlignment="Center">
+                            <!-- Stereo VU meter: L and R peak levels tapped straight from the audio pipeline -->
+                            <UniformGrid Rows="1" Height="32" Columns="2">
+                                <Border VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                                        Width="12" Margin="2,0"
+                                        CornerRadius="1"
+                                        Background="#34D399"
+                                        Height="{Binding LevelLeft, Converter={StaticResource LevelToHeight}}" />
+                                <Border VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                                        Width="12" Margin="2,0"
+                                        CornerRadius="1"
+                                        Background="#34D399"
+                                        Height="{Binding LevelRight, Converter={StaticResource LevelToHeight}}" />
+                            </UniformGrid>
+                        </Border>
+
+                        <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="4,0">
+                            <DockPanel>
+                                <TextBlock Text="{Binding PositionText}" FontSize="15" FontWeight="Bold" FontFamily="Consolas" Foreground="White" />
+                                <TextBlock Text="{Binding TimeLeftText}" FontSize="15" FontWeight="Bold" FontFamily="Consolas"
+                                           HorizontalAlignment="Right" DockPanel.Dock="Right">
+                                    <TextBlock.Foreground>
+                                        <SolidColorBrush x:Name="TimeLeftBrush" Color="#34D399" />
+                                    </TextBlock.Foreground>
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsNearEnd}" Value="True">
+                                                    <DataTrigger.EnterActions>
+                                                        <BeginStoryboard x:Name="NearEndFlash">
+                                                            <Storyboard>
+                                                                <ColorAnimation Storyboard.TargetProperty="(TextBlock.Foreground).(SolidColorBrush.Color)"
+                                                                                To="#EF4444" Duration="0:0:0.4"
+                                                                                AutoReverse="True" RepeatBehavior="Forever"
+                                                                                FillBehavior="Stop" />
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </DataTrigger.EnterActions>
+                                                    <DataTrigger.ExitActions>
+                                                        <StopStoryboard BeginStoryboardName="NearEndFlash" />
+                                                    </DataTrigger.ExitActions>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DockPanel>
+                            <Slider Style="{StaticResource ScrubberStyle}"
+                                     Value="{Binding Progress, Mode=OneWay}"
+                                     IsHitTestVisible="{Binding ScrubbingEnabled}"
+                                     PreviewMouseLeftButtonDown="Scrubber_PreviewMouseLeftButtonDown"
+                                     PreviewMouseLeftButtonUp="Scrubber_PreviewMouseLeftButtonUp" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="📂" Command="{Binding BrowseCommand}" ToolTip="Browse" />
+                            <Button Command="{Binding PreviewCommand}" ToolTip="Preview on cue device">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                        <Setter Property="Content" Value="🎧" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsPreviewing}" Value="True">
+                                                <Setter Property="Background" Value="#F59E0B" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Content="▶" Command="{Binding PlayCommand}" ToolTip="Play">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                                <Setter Property="Background" Value="#34D399" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Content="⏸" Command="{Binding PauseCommand}" ToolTip="Pause / Arm to follow" />
+                            <Button>
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                        <Setter Property="Content" Value="⏹" />
+                                        <Setter Property="Command" Value="{Binding StopCommand}" />
+                                        <Setter Property="ToolTip" Value="Stop (3s fade)" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsIdleLoaded}" Value="True">
+                                                <Setter Property="Content" Value="⏏" />
+                                                <Setter Property="Command" Value="{Binding EjectCommand}" />
+                                                <Setter Property="ToolTip" Value="Eject" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        </Grid>
+    </DockPanel>
+</Window>
+
+
+
+

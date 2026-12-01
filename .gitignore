@@ -1,0 +1,17 @@
+# Build output
+**/bin/
+**/obj/
+.vs/
+*.user
+
+# Deployed copies
+app/
+app-v*/
+
+# Local runtime, test data and logs
+.metadata-runtime/
+test-host/
+*.db
+*.db-*
+*.log
+*.mp3
